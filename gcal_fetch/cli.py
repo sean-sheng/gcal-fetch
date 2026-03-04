@@ -1,0 +1,107 @@
+"""Command-line interface for gcal-fetch."""
+import argparse
+import sys
+from pathlib import Path
+from datetime import datetime, timedelta
+
+from gcal_fetch.auth import get_access_token, AuthenticationError
+from gcal_fetch.google_api import CalendarClient
+from gcal_fetch.models import Event
+from gcal_fetch.converter import events_to_markdown
+
+
+def gcal_fetch_main():
+    """Entry point for gcal-fetch command."""
+    parser = argparse.ArgumentParser(
+        description='Fetch Google Calendar events to Markdown'
+    )
+    parser.add_argument(
+        'calendar_id',
+        help='Calendar ID (e.g., user@gmail.com)'
+    )
+    parser.add_argument(
+        '--output',
+        default='calendar.md',
+        help='Output markdown file (default: calendar.md)'
+    )
+    parser.add_argument(
+        '--days',
+        type=int,
+        default=30,
+        help='Number of days to fetch (default: 30)'
+    )
+    parser.add_argument(
+        '--timezone',
+        default='America/Los_Angeles',
+        help='Timezone (default: America/Los_Angeles)'
+    )
+
+    args = parser.parse_args()
+
+    try:
+        # Step 1: Authenticate
+        print("Authenticating...")
+        token = get_access_token()
+        print("✓ Authentication successful")
+
+        # Step 2: Calculate date range
+        start_date = datetime.now()
+        end_date = start_date + timedelta(days=args.days)
+
+        # Step 3: Fetch events
+        print(f"\nFetching events from {args.calendar_id}...")
+        print(f"Date range: {start_date.strftime('%Y-%m-%d')} to {end_date.strftime('%Y-%m-%d')}")
+
+        client = CalendarClient(token)
+        api_events = client.list_events(
+            args.calendar_id,
+            start_date,
+            end_date,
+            args.timezone
+        )
+
+        events = [Event.from_api_response(e) for e in api_events]
+        print(f"✓ Fetched {len(events)} events")
+
+        # Step 4: Convert to markdown
+        print("\nConverting to Markdown...")
+        markdown = events_to_markdown(
+            events,
+            args.calendar_id,
+            start_date,
+            end_date,
+            args.timezone
+        )
+        print("✓ Conversion complete")
+
+        # Step 5: Write to file
+        print(f"\nWriting to {args.output}...")
+        Path(args.output).write_text(markdown)
+
+        print(f"\n✓ Success! Calendar written to: {args.output}")
+        print(f"\nTo view: cat {args.output}")
+
+        return 0
+
+    except AuthenticationError as e:
+        print(f"\n✗ Authentication Error: {e}", file=sys.stderr)
+        return 1
+    except ValueError as e:
+        print(f"\n✗ Error: {e}", file=sys.stderr)
+        return 1
+    except Exception as e:
+        print(f"\n✗ Unexpected error: {e}", file=sys.stderr)
+        import traceback
+        traceback.print_exc()
+        return 1
+
+
+def gcal_sync_main():
+    """Entry point for gcal-sync command (not yet implemented)."""
+    print("gcal-sync is not yet implemented. Coming soon!", file=sys.stderr)
+    print("\nFor now, use gcal-fetch to export your calendar to markdown.")
+    return 1
+
+
+if __name__ == '__main__':
+    sys.exit(gcal_fetch_main())
