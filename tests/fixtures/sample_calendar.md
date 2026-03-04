@@ -1,8 +1,8 @@
 ---
 calendar_id: test@example.com
-fetched_at: 2026-03-03T10:00:00-08:00
-date_range_start: 2026-03-03
-date_range_end: 2026-03-10
+fetched_at: "2026-03-03T10:00:00-08:00"
+date_range_start: "2026-03-03"
+date_range_end: "2026-03-10"
 timezone: America/Los_Angeles
 ---
 
