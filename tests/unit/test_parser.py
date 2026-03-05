@@ -1,7 +1,7 @@
 """Tests for markdown parser."""
 import pytest
 from datetime import datetime
-from gcal_fetch.parser import parse_frontmatter
+from gcal_fetch.parser import parse_frontmatter, extract_event_id
 
 
 def test_parse_frontmatter_success():
@@ -107,3 +107,24 @@ timezone: America/Los_Angeles
 
     with pytest.raises(ValueError, match="Invalid date_range_end format"):
         parse_frontmatter(markdown)
+
+
+def test_extract_event_id_present():
+    """Test extracting event ID from comment."""
+    section = """### Team Meeting
+<!-- event-id: abc123xyz -->
+- **Time:** 9:00 AM - 10:00 AM
+"""
+
+    event_id = extract_event_id(section)
+    assert event_id == "abc123xyz"
+
+
+def test_extract_event_id_missing():
+    """Test when no event ID present (new event)."""
+    section = """### New Meeting
+- **Time:** 9:00 AM - 10:00 AM
+"""
+
+    event_id = extract_event_id(section)
+    assert event_id is None

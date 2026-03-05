@@ -65,3 +65,21 @@ def parse_frontmatter(markdown: str) -> CalendarMetadata:
         end_date=end_date,
         timezone=data['timezone']
     )
+
+
+def extract_event_id(event_section: str) -> str | None:
+    """
+    Extract event ID from HTML comment in event section.
+
+    Args:
+        event_section: Markdown event section text
+
+    Returns:
+        Event ID string or None if not found
+    """
+    match = re.search(r'<!-- event-id: ([a-zA-Z0-9_-]+) -->', event_section)
+
+    if match:
+        return match.group(1)
+
+    return None
