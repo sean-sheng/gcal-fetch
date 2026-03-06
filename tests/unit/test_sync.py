@@ -100,3 +100,23 @@ def test_detect_changes_no_changes(sample_events):
     assert len(changes.to_create) == 0
     assert len(changes.to_update) == 0
     assert len(changes.to_delete) == 0
+
+
+def test_preview_changes(sample_events):
+    """Test formatting changes for preview."""
+    changes = SyncChanges(
+        to_create=[sample_events['new']],
+        to_update=[sample_events['modified']],
+        to_delete=['ghi789']
+    )
+
+    sync = CalendarSync(client=None)
+    preview = sync.preview_changes(changes)
+
+    # Check preview contains key sections
+    assert "CREATE (1 event)" in preview
+    assert "New Event" in preview
+    assert "UPDATE (1 event)" in preview
+    assert "Modified Meeting" in preview
+    assert "DELETE (1 event)" in preview
+    assert "ghi789" in preview

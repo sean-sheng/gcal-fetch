@@ -2,6 +2,7 @@
 from dataclasses import dataclass
 from typing import List
 from gcal_fetch.models import Event
+from gcal_fetch.utils import format_time_range
 
 
 @dataclass
@@ -85,3 +86,44 @@ class CalendarSync:
             e1.description == e2.description and
             set(e1.attendees) == set(e2.attendees)  # Order-independent
         )
+
+    def preview_changes(self, changes: SyncChanges) -> str:
+        """
+        Format changes as human-readable preview.
+
+        Args:
+            changes: SyncChanges object
+
+        Returns:
+            Formatted preview string
+        """
+        lines = ["Changes to apply:\n"]
+
+        # Show creates
+        if changes.to_create:
+            lines.append(f"CREATE ({len(changes.to_create)} event{'s' if len(changes.to_create) != 1 else ''}):")
+            for event in changes.to_create:
+                time_str = format_time_range(event.start, event.end)
+                lines.append(f"  - {event.title} ({time_str})")
+            lines.append("")
+
+        # Show updates
+        if changes.to_update:
+            lines.append(f"UPDATE ({len(changes.to_update)} event{'s' if len(changes.to_update) != 1 else ''}):")
+            for event in changes.to_update:
+                time_str = format_time_range(event.start, event.end)
+                lines.append(f"  - {event.title} ({time_str})")
+            lines.append("")
+
+        # Show deletes
+        if changes.to_delete:
+            lines.append(f"DELETE ({len(changes.to_delete)} event{'s' if len(changes.to_delete) != 1 else ''}):")
+            for event_id in changes.to_delete:
+                lines.append(f"  - Event ID: {event_id}")
+            lines.append("")
+
+        # If no changes
+        if not (changes.to_create or changes.to_update or changes.to_delete):
+            lines.append("No changes detected. Calendar is in sync.")
+
+        return "\n".join(lines)
