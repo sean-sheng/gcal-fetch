@@ -1,6 +1,6 @@
 """Google Calendar API client."""
 from datetime import datetime
-from typing import List, Dict
+from typing import List, Dict, Optional
 from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build
 from googleapiclient.errors import HttpError
@@ -9,14 +9,15 @@ from googleapiclient.errors import HttpError
 class CalendarClient:
     """Wrapper around Google Calendar API v3."""
 
-    def __init__(self, token: str):
+    def __init__(self, token: str, quota_project_id: Optional[str] = None):
         """
         Initialize Calendar API client with OAuth token.
 
         Args:
             token: OAuth access token from gcloud
+            quota_project_id: Optional quota project for billing
         """
-        self.credentials = Credentials(token=token)
+        self.credentials = Credentials(token=token, quota_project_id=quota_project_id)
         self.service = build('calendar', 'v3', credentials=self.credentials)
 
     def list_events(

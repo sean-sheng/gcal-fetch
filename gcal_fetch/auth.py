@@ -1,11 +1,33 @@
 """Authentication using gcloud credentials."""
+import json
 import subprocess
-from typing import Optional
+from pathlib import Path
+from typing import Optional, Tuple
 
 
 class AuthenticationError(Exception):
     """Raised when authentication fails."""
     pass
+
+
+def get_quota_project() -> Optional[str]:
+    """
+    Get quota project from application default credentials.
+
+    Returns:
+        Quota project ID if found, None otherwise
+    """
+    creds_path = Path.home() / ".config" / "gcloud" / "application_default_credentials.json"
+
+    if not creds_path.exists():
+        return None
+
+    try:
+        with open(creds_path) as f:
+            creds_data = json.load(f)
+            return creds_data.get("quota_project_id")
+    except (json.JSONDecodeError, IOError):
+        return None
 
 
 def get_access_token() -> str:

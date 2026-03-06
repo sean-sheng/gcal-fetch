@@ -4,7 +4,7 @@ import sys
 from pathlib import Path
 from datetime import datetime, timedelta
 
-from gcal_fetch.auth import get_access_token, AuthenticationError
+from gcal_fetch.auth import get_access_token, get_quota_project, AuthenticationError
 from gcal_fetch.google_api import CalendarClient
 from gcal_fetch.models import Event
 from gcal_fetch.converter import events_to_markdown
@@ -42,6 +42,7 @@ def gcal_fetch_main():
         # Step 1: Authenticate
         print("Authenticating...")
         token = get_access_token()
+        quota_project = get_quota_project()
         print("✓ Authentication successful")
 
         # Step 2: Calculate date range
@@ -52,7 +53,7 @@ def gcal_fetch_main():
         print(f"\nFetching events from {args.calendar_id}...")
         print(f"Date range: {start_date.strftime('%Y-%m-%d')} to {end_date.strftime('%Y-%m-%d')}")
 
-        client = CalendarClient(token)
+        client = CalendarClient(token, quota_project)
         api_events = client.list_events(
             args.calendar_id,
             start_date,
@@ -126,9 +127,10 @@ def gcal_sync_main():
         # Step 1: Authenticate
         print("Authenticating...")
         token = get_access_token()
+        quota_project = get_quota_project()
         print("✓ Authentication successful")
 
-        client = CalendarClient(token)
+        client = CalendarClient(token, quota_project)
 
         # Step 2: Parse markdown
         print(f"\nReading {args.markdown_file}...")
