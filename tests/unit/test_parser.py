@@ -2,7 +2,7 @@
 import pytest
 from datetime import datetime
 from zoneinfo import ZoneInfo
-from gcal_fetch.parser import parse_frontmatter, extract_event_id, parse_time_range
+from gcal_fetch.parser import parse_frontmatter, extract_event_id, parse_time_range, parse_event
 
 
 def test_parse_frontmatter_success():
@@ -163,3 +163,48 @@ def test_parse_time_range_all_day():
     assert end.day == 4  # Next day
     assert end.hour == 0
     assert end.minute == 0
+
+
+def test_parse_event_full():
+    """Test parsing event with all fields."""
+    event_section = """### Team Meeting
+<!-- event-id: abc123 -->
+- **Time:** 9:00 AM - 10:00 AM
+- **Location:** Conference Room A
+- **Attendees:** alice@example.com, bob@example.com
+- **Description:**
+  Discuss project status
+  Review roadmap
+"""
+    date = datetime(2026, 3, 3)
+    timezone = "America/Los_Angeles"
+
+    event = parse_event(event_section, date, timezone)
+
+    assert event.id == "abc123"
+    assert event.title == "Team Meeting"
+    assert event.start.hour == 9
+    assert event.end.hour == 10
+    assert event.location == "Conference Room A"
+    assert event.attendees == ["alice@example.com", "bob@example.com"]
+    assert "Discuss project status" in event.description
+    assert "Review roadmap" in event.description
+
+
+def test_parse_event_minimal():
+    """Test parsing event with only required fields."""
+    event_section = """### Quick Sync
+- **Time:** 2:00 PM - 2:30 PM
+"""
+    date = datetime(2026, 3, 3)
+    timezone = "America/Los_Angeles"
+
+    event = parse_event(event_section, date, timezone)
+
+    assert event.id is None
+    assert event.title == "Quick Sync"
+    assert event.start.hour == 14
+    assert event.end.minute == 30
+    assert event.location is None
+    assert event.attendees == []
+    assert event.description is None

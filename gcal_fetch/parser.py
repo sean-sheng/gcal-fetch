@@ -134,3 +134,90 @@ def parse_time_range(time_str: str, date: datetime, timezone: str) -> Tuple[date
     end = datetime.combine(date.date(), end_time).replace(tzinfo=tz)
 
     return start, end
+
+
+def parse_event(event_section: str, date: datetime, timezone: str) -> Event:
+    """
+    Parse a single event section into an Event object.
+
+    Args:
+        event_section: Markdown text for one event
+        date: Date for the event
+        timezone: Timezone string
+
+    Returns:
+        Event object
+
+    Raises:
+        ValueError: If required fields are missing or invalid
+    """
+    lines = event_section.strip().split('\n')
+
+    # Extract title (first line, should be ### Title)
+    title_match = re.match(r'^###\s+(.+)$', lines[0])
+    if not title_match:
+        raise ValueError(f"Event section must start with '### Title'. Got: {lines[0]}")
+
+    title = title_match.group(1).strip()
+
+    # Extract event ID
+    event_id = extract_event_id(event_section)
+
+    # Parse fields
+    time_str = None
+    location = None
+    attendees = []
+    description_lines = []
+    in_description = False
+
+    for line in lines[1:]:
+        line = line.strip()
+
+        if not line or line.startswith('<!--'):
+            continue
+
+        # Time field (required)
+        if line.startswith('- **Time:**'):
+            time_str = line.replace('- **Time:**', '').strip()
+            in_description = False
+
+        # Location field (optional)
+        elif line.startswith('- **Location:**'):
+            location = line.replace('- **Location:**', '').strip()
+            in_description = False
+
+        # Attendees field (optional)
+        elif line.startswith('- **Attendees:**'):
+            attendees_str = line.replace('- **Attendees:**', '').strip()
+            attendees = [email.strip() for email in attendees_str.split(',') if email.strip()]
+            in_description = False
+
+        # Description field (optional, can be multi-line)
+        elif line.startswith('- **Description:**'):
+            in_description = True
+
+        # Description content (indented)
+        elif in_description:
+            # Remove leading spaces (markdown indentation)
+            desc_line = line.lstrip()
+            description_lines.append(desc_line)
+
+    # Validate required fields
+    if not time_str:
+        raise ValueError(f"Event '{title}' missing required Time field")
+
+    # Parse time range
+    start, end = parse_time_range(time_str, date, timezone)
+
+    # Build description
+    description = '\n'.join(description_lines) if description_lines else None
+
+    return Event(
+        id=event_id,
+        title=title,
+        start=start,
+        end=end,
+        location=location,
+        description=description,
+        attendees=attendees
+    )
