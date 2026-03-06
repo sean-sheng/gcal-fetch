@@ -1,6 +1,6 @@
 """Calendar sync logic for detecting and applying changes."""
 from dataclasses import dataclass
-from typing import List
+from typing import List, Dict
 from gcal_fetch.models import Event
 from gcal_fetch.utils import format_time_range
 
@@ -127,3 +127,43 @@ class CalendarSync:
             lines.append("No changes detected. Calendar is in sync.")
 
         return "\n".join(lines)
+
+    def apply_changes(
+        self,
+        calendar_id: str,
+        changes: SyncChanges,
+        dry_run: bool = False
+    ) -> Dict[str, int]:
+        """
+        Apply changes to calendar.
+
+        Args:
+            calendar_id: Target calendar ID
+            changes: Changes to apply
+            dry_run: If True, don't actually modify calendar
+
+        Returns:
+            Summary dict: {'created': N, 'updated': M, 'deleted': K}
+        """
+        summary = {
+            'created': len(changes.to_create),
+            'updated': len(changes.to_update),
+            'deleted': len(changes.to_delete)
+        }
+
+        if dry_run:
+            return summary
+
+        # Apply creates
+        for event in changes.to_create:
+            self.client.create_event(calendar_id, event.to_api_format())
+
+        # Apply updates
+        for event in changes.to_update:
+            self.client.update_event(calendar_id, event.id, event.to_api_format())
+
+        # Apply deletes
+        for event_id in changes.to_delete:
+            self.client.delete_event(calendar_id, event_id)
+
+        return summary

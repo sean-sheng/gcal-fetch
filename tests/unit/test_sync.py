@@ -2,6 +2,7 @@
 import pytest
 from datetime import datetime
 from zoneinfo import ZoneInfo
+from unittest.mock import Mock
 from gcal_fetch.sync import CalendarSync, SyncChanges
 from gcal_fetch.models import Event
 
@@ -120,3 +121,51 @@ def test_preview_changes(sample_events):
     assert "Modified Meeting" in preview
     assert "DELETE (1 event)" in preview
     assert "ghi789" in preview
+
+
+def test_apply_changes_dry_run(sample_events):
+    """Test dry run doesn't call API."""
+    mock_client = Mock()
+    changes = SyncChanges(
+        to_create=[sample_events['new']],
+        to_update=[sample_events['modified']],
+        to_delete=['ghi789']
+    )
+
+    sync = CalendarSync(client=mock_client)
+    summary = sync.apply_changes('test@example.com', changes, dry_run=True)
+
+    # Verify no API calls made
+    mock_client.create_event.assert_not_called()
+    mock_client.update_event.assert_not_called()
+    mock_client.delete_event.assert_not_called()
+
+    # Verify summary
+    assert summary['created'] == 1
+    assert summary['updated'] == 1
+    assert summary['deleted'] == 1
+
+
+def test_apply_changes_real(sample_events):
+    """Test real sync calls API."""
+    mock_client = Mock()
+    mock_client.create_event.return_value = 'new123'
+
+    changes = SyncChanges(
+        to_create=[sample_events['new']],
+        to_update=[sample_events['modified']],
+        to_delete=['ghi789']
+    )
+
+    sync = CalendarSync(client=mock_client)
+    summary = sync.apply_changes('test@example.com', changes, dry_run=False)
+
+    # Verify API calls made
+    assert mock_client.create_event.call_count == 1
+    assert mock_client.update_event.call_count == 1
+    assert mock_client.delete_event.call_count == 1
+
+    # Verify summary
+    assert summary['created'] == 1
+    assert summary['updated'] == 1
+    assert summary['deleted'] == 1
