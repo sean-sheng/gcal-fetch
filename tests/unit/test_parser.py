@@ -1,7 +1,8 @@
 """Tests for markdown parser."""
 import pytest
 from datetime import datetime
-from gcal_fetch.parser import parse_frontmatter, extract_event_id
+from zoneinfo import ZoneInfo
+from gcal_fetch.parser import parse_frontmatter, extract_event_id, parse_time_range
 
 
 def test_parse_frontmatter_success():
@@ -128,3 +129,37 @@ def test_extract_event_id_missing():
 
     event_id = extract_event_id(section)
     assert event_id is None
+
+
+def test_parse_time_range_success():
+    """Test parsing time range."""
+    time_str = "9:00 AM - 10:30 AM"
+    date = datetime(2026, 3, 3)
+    timezone = "America/Los_Angeles"
+
+    start, end = parse_time_range(time_str, date, timezone)
+
+    assert start.year == 2026
+    assert start.month == 3
+    assert start.day == 3
+    assert start.hour == 9
+    assert start.minute == 0
+    assert end.hour == 10
+    assert end.minute == 30
+    assert str(start.tzinfo) == "America/Los_Angeles"
+
+
+def test_parse_time_range_all_day():
+    """Test parsing all-day event."""
+    time_str = "All day"
+    date = datetime(2026, 3, 3)
+    timezone = "America/Los_Angeles"
+
+    start, end = parse_time_range(time_str, date, timezone)
+
+    # All-day events: start at midnight, end at next day midnight
+    assert start.hour == 0
+    assert start.minute == 0
+    assert end.day == 4  # Next day
+    assert end.hour == 0
+    assert end.minute == 0

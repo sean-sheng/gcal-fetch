@@ -1,7 +1,9 @@
 """Parse Markdown calendar files back to Event objects."""
 import re
 import yaml
-from datetime import datetime
+from datetime import datetime, timedelta
+from typing import Tuple
+from zoneinfo import ZoneInfo
 from dateutil import parser as dateutil_parser
 
 from gcal_fetch.models import CalendarMetadata, Event
@@ -83,3 +85,52 @@ def extract_event_id(event_section: str) -> str | None:
         return match.group(1)
 
     return None
+
+
+def parse_time_range(time_str: str, date: datetime, timezone: str) -> Tuple[datetime, datetime]:
+    """
+    Parse time range string into start and end datetimes.
+
+    Args:
+        time_str: Time range like "9:00 AM - 10:30 AM" or "All day"
+        date: Date for the event
+        timezone: Timezone string
+
+    Returns:
+        Tuple of (start_datetime, end_datetime)
+
+    Raises:
+        ValueError: If time format is invalid
+    """
+    tz = ZoneInfo(timezone)
+
+    # Handle all-day events
+    if time_str.strip() == "All day":
+        start = datetime.combine(date.date(), datetime.min.time()).replace(tzinfo=tz)
+        end = datetime.combine(date.date(), datetime.min.time()).replace(tzinfo=tz) + timedelta(days=1)
+        return start, end
+
+    # Parse time range "HH:MM AM - HH:MM PM"
+    match = re.match(r'(\d{1,2}:\d{2}\s*[AP]M)\s*-\s*(\d{1,2}:\d{2}\s*[AP]M)', time_str, re.IGNORECASE)
+
+    if not match:
+        raise ValueError(
+            f"Invalid time format: {time_str!r}. "
+            "Expected format: '10:00 AM - 11:00 AM'"
+        )
+
+    start_str = match.group(1).strip()
+    end_str = match.group(2).strip()
+
+    # Parse times
+    try:
+        start_time = datetime.strptime(start_str, "%I:%M %p").time()
+        end_time = datetime.strptime(end_str, "%I:%M %p").time()
+    except ValueError as e:
+        raise ValueError(f"Failed to parse time: {e}")
+
+    # Combine with date and timezone
+    start = datetime.combine(date.date(), start_time).replace(tzinfo=tz)
+    end = datetime.combine(date.date(), end_time).replace(tzinfo=tz)
+
+    return start, end
