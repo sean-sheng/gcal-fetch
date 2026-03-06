@@ -1,0 +1,102 @@
+"""Tests for calendar sync logic."""
+import pytest
+from datetime import datetime
+from zoneinfo import ZoneInfo
+from gcal_fetch.sync import CalendarSync, SyncChanges
+from gcal_fetch.models import Event
+
+
+@pytest.fixture
+def sample_events():
+    """Sample events for testing."""
+    tz = ZoneInfo("America/Los_Angeles")
+
+    return {
+        'existing': Event(
+            id='abc123',
+            title='Existing Meeting',
+            start=datetime(2026, 3, 3, 9, 0, tzinfo=tz),
+            end=datetime(2026, 3, 3, 10, 0, tzinfo=tz)
+        ),
+        'modified': Event(
+            id='def456',
+            title='Modified Meeting',  # Title changed
+            start=datetime(2026, 3, 3, 14, 0, tzinfo=tz),  # Time changed
+            end=datetime(2026, 3, 3, 15, 0, tzinfo=tz),
+            location='New Location'  # Location changed
+        ),
+        'original': Event(
+            id='def456',
+            title='Original Meeting',
+            start=datetime(2026, 3, 3, 13, 0, tzinfo=tz),
+            end=datetime(2026, 3, 3, 14, 0, tzinfo=tz),
+            location='Old Location'
+        ),
+        'new': Event(
+            id=None,  # No ID = new event
+            title='New Event',
+            start=datetime(2026, 3, 4, 10, 0, tzinfo=tz),
+            end=datetime(2026, 3, 4, 11, 0, tzinfo=tz)
+        ),
+        'deleted': Event(
+            id='ghi789',
+            title='To Be Deleted',
+            start=datetime(2026, 3, 5, 15, 0, tzinfo=tz),
+            end=datetime(2026, 3, 5, 16, 0, tzinfo=tz)
+        )
+    }
+
+
+def test_detect_changes_creates(sample_events):
+    """Test detecting new events to create."""
+    markdown_events = [sample_events['new']]
+    calendar_events = []
+
+    sync = CalendarSync(client=None)
+    changes = sync.detect_changes(markdown_events, calendar_events)
+
+    assert len(changes.to_create) == 1
+    assert changes.to_create[0].title == 'New Event'
+    assert len(changes.to_update) == 0
+    assert len(changes.to_delete) == 0
+
+
+def test_detect_changes_updates(sample_events):
+    """Test detecting modified events."""
+    markdown_events = [sample_events['modified']]
+    calendar_events = [sample_events['original']]
+
+    sync = CalendarSync(client=None)
+    changes = sync.detect_changes(markdown_events, calendar_events)
+
+    assert len(changes.to_create) == 0
+    assert len(changes.to_update) == 1
+    assert changes.to_update[0].title == 'Modified Meeting'
+    assert len(changes.to_delete) == 0
+
+
+def test_detect_changes_deletes(sample_events):
+    """Test detecting deleted events."""
+    markdown_events = []
+    calendar_events = [sample_events['deleted']]
+
+    sync = CalendarSync(client=None)
+    changes = sync.detect_changes(markdown_events, calendar_events)
+
+    assert len(changes.to_create) == 0
+    assert len(changes.to_update) == 0
+    assert len(changes.to_delete) == 1
+    assert changes.to_delete[0] == 'ghi789'
+
+
+def test_detect_changes_no_changes(sample_events):
+    """Test when markdown and calendar are in sync."""
+    markdown_events = [sample_events['existing']]
+    calendar_events = [sample_events['existing']]
+
+    sync = CalendarSync(client=None)
+    changes = sync.detect_changes(markdown_events, calendar_events)
+
+    assert len(changes.to_create) == 0
+    assert len(changes.to_update) == 0
+    assert len(changes.to_delete) == 0
