@@ -2,7 +2,7 @@
 import re
 import yaml
 from datetime import datetime, timedelta
-from typing import Tuple
+from typing import Tuple, List
 from zoneinfo import ZoneInfo
 from dateutil import parser as dateutil_parser
 
@@ -221,3 +221,59 @@ def parse_event(event_section: str, date: datetime, timezone: str) -> Event:
         description=description,
         attendees=attendees
     )
+
+
+def parse_markdown(markdown: str) -> Tuple[CalendarMetadata, List[Event]]:
+    """
+    Parse complete markdown file into metadata and events.
+
+    Args:
+        markdown: Complete markdown content
+
+    Returns:
+        Tuple of (CalendarMetadata, List[Event])
+
+    Raises:
+        ValueError: If markdown format is invalid
+    """
+    # Parse frontmatter
+    metadata = parse_frontmatter(markdown)
+
+    # Split markdown into sections by date headers (## YYYY-MM-DD)
+    date_sections = re.split(r'^## (\d{4}-\d{2}-\d{2})', markdown, flags=re.MULTILINE)
+
+    events = []
+
+    # Process sections (skip first element which is frontmatter + header)
+    for i in range(1, len(date_sections), 2):
+        if i + 1 >= len(date_sections):
+            break
+
+        date_str = date_sections[i]
+        section_content = date_sections[i + 1]
+
+        # Parse date
+        try:
+            date = datetime.strptime(date_str, '%Y-%m-%d')
+        except ValueError:
+            continue  # Skip invalid date headers
+
+        # Split section into individual events (### Title)
+        event_sections = re.split(r'^###\s+', section_content, flags=re.MULTILINE)
+
+        # Skip first element (content before first event)
+        for event_text in event_sections[1:]:
+            event_text = '### ' + event_text.strip()
+
+            if not event_text or event_text == '### ':
+                continue
+
+            try:
+                event = parse_event(event_text, date, metadata.timezone)
+                events.append(event)
+            except ValueError as e:
+                # Skip malformed events but continue parsing
+                print(f"Warning: Skipping event - {e}")
+                continue
+
+    return metadata, events

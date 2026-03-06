@@ -208,3 +208,40 @@ def test_parse_event_minimal():
     assert event.location is None
     assert event.attendees == []
     assert event.description is None
+
+
+def test_parse_markdown_full():
+    """Test parsing full markdown file."""
+    from pathlib import Path
+    from gcal_fetch.parser import parse_markdown
+
+    # Use the sample fixture
+    fixture_path = Path("/Users/ss/development/gcal-skill/tests/fixtures/sample_calendar.md")
+    markdown = fixture_path.read_text()
+
+    metadata, events = parse_markdown(markdown)
+
+    # Verify metadata
+    assert metadata.calendar_id == "test@example.com"
+    assert metadata.timezone == "America/Los_Angeles"
+
+    # Verify events
+    assert len(events) == 3
+
+    # Event 1: Team Standup
+    event1 = events[0]
+    assert event1.id == "abc123"
+    assert event1.title == "Team Standup"
+    assert event1.start.day == 3
+    assert event1.location == "Zoom"
+    assert len(event1.attendees) == 2
+
+    # Event 2: Code Review
+    event2 = events[1]
+    assert event2.id == "def456"
+    assert event2.title == "Code Review"
+
+    # Event 3: New Event (no ID)
+    event3 = events[2]
+    assert event3.id is None
+    assert event3.title == "New Event Without ID"
